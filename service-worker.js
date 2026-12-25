@@ -1,6 +1,45 @@
-const CACHE_NAME='shahan-charge-v10';
-const ASSETS=['./','./index.html','./manifest.json','./icon-192.png','./icon-512.png','./apple-touch-icon.png','./shahan-logo.png','./service-worker.js'];
-self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE_NAME).then(cache=>cache.addAll(ASSETS)).catch(()=>{}));self.skipWaiting()});
-self.addEventListener('activate',event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE_NAME).map(k=>caches.delete(k)))));self.clients.claim()});
-async function cleanPage(request){let response=await caches.match(request);if(!response){try{response=await fetch(request)}catch{return caches.match('./index.html')}}if(request.mode==='navigate'||new URL(request.url).pathname.endsWith('/index.html')){try{let html=await response.text();html=html.replace(/<div class="report-actions">[\s\S]*?<\/div><p class="note">گزارش تصویری[\s\S]*?<\/p>/,'<div id="reportSummaryBtn" style="display:none"></div><div id="reportFullBtn" style="display:none"></div>');return new Response(html,{status:response.status,statusText:response.statusText,headers:{'Content-Type':'text/html; charset=utf-8'}})}catch{}}return response}
-self.addEventListener('fetch',event=>{if(event.request.method!=='GET')return;event.respondWith(cleanPage(event.request))});
+/* سرویس‌ورکر شارژ ساختمان شاهان — کش آفلاین */
+const CACHE_NAME = 'shahan-charge-v11';
+const ASSETS = [
+  './',
+  './index.html',
+  './styles.css',
+  './logic.js',
+  './app.js',
+  './manifest.json',
+  './icon-192.png',
+  './icon-512.png',
+  './apple-touch-icon.png',
+  './shahan-logo.png'
+];
+
+self.addEventListener('install', event => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then(cache => cache.addAll(ASSETS)).catch(() => {})
+  );
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil(
+    caches.keys().then(keys =>
+      Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k))))
+  );
+  self.clients.claim();
+});
+
+self.addEventListener('fetch', event => {
+  if (event.request.method !== 'GET') return;
+  event.respondWith(
+    caches.match(event.request).then(cached => {
+      const network = fetch(event.request)
+        .then(response => {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy)).catch(() => {});
+          return response;
+        })
+        .catch(() => cached || caches.match('./index.html'));
+      return cached || network;
+    })
+  );
+});

@@ -1,17 +1,1 @@
-{
-  "name":"شارژ ساختمان شاهان",
-  "short_name":"شارژ شاهان",
-  "description":"دفتر ثبت و مدیریت شارژ ساختمان شاهان؛ کاملاً آفلاین",
-  "start_url":"./index.html",
-  "scope":"./",
-  "display":"standalone",
-  "orientation":"portrait",
-  "background_color":"#0b1020",
-  "theme_color":"#111827",
-  "dir":"rtl",
-  "lang":"fa",
-  "icons":[
-    {"src":"icon-192.png","sizes":"192x192","type":"image/png","purpose":"any maskable"},
-    {"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}
-  ]
-}
+{"background_color":"#0b1020","description":"دفتر ثبت و مدیریت شارژ ساختمان شاهان؛ کاملاً آفلاین","dir":"rtl","display":"standalone","icons":[{"purpose":"any maskable","sizes":"192x192","src":"icon-192.png","type":"image/png"},{"purpose":"any maskable","sizes":"512x512","src":"icon-512.png","type":"image/png"}],"lang":"fa","name":"شارژ ساختمان شاهان","orientation":"portrait","scope":"./","short_name":"شارژ شاهان","start_url":"./index.html","theme_color":"#111827"}
