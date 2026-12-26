@@ -32,25 +32,37 @@ from PIL import Image
 import os
 src = Image.open(os.path.join(os.environ['WEB_DIR'],'icon-512.png')).convert('RGB')
 base = 'app/src/main/res'
-for density, size in [('mdpi',48),('hdpi',72),('xhdpi',96),('xxhdpi',144),('xxxhdpi',192)]:
-    d=os.path.join(base,f'mipmap-{density}'); os.makedirs(d,exist_ok=True)
-    src.resize((size,size),Image.LANCZOS).save(os.path.join(d,'ic_launcher.png'))
-    src.resize((size,size),Image.LANCZOS).save(os.path.join(d,'ic_launcher_round.png'))
 try:
     import numpy as np
     arr=np.array(src.convert('L')); ys,xs=np.where(arr>40)
     logo=src.crop((xs.min(),ys.min(),xs.max()+1,ys.max()+1))
     la=np.array(logo.convert('L')); rgba=np.zeros((la.shape[0],la.shape[1],4),dtype=np.uint8)
-    rgba[...,0]=255; rgba[...,1]=255; rgba[...,2]=255; rgba[...,3]=la
+    rgba[...,0]=255; rgba[...,1]=255; rgba[...,2]=255
+    rgba[...,3]=np.clip((la.astype(int)-40)*255//215,0,255).astype(np.uint8)
     logo_rgba=Image.fromarray(rgba,'RGBA')
+    # Legacy icons: black canvas, logo zoomed out to ~64% width so it
+    # fits fully inside the icon with padding on all sides.
+    for density, size in [('mdpi',48),('hdpi',72),('xhdpi',96),('xxhdpi',144),('xxxhdpi',192)]:
+        d=os.path.join(base,f'mipmap-{density}'); os.makedirs(d,exist_ok=True)
+        canvas=Image.new('RGBA',(size,size),(0,0,0,255))
+        w=int(size*0.64); h=int(logo_rgba.height*w/logo_rgba.width)
+        canvas.alpha_composite(logo_rgba.resize((w,h),Image.LANCZOS),((size-w)//2,(size-h)//2))
+        canvas.convert('RGB').save(os.path.join(d,'ic_launcher.png'))
+        canvas.convert('RGB').save(os.path.join(d,'ic_launcher_round.png'))
+    # Adaptive foreground: launchers crop the outer ~1/6 of the 108dp
+    # canvas, so keep the logo at ~44% width (~66% of the visible area)
+    # to guarantee the full logo shows inside circle/squircle masks.
     for density,size in [('mdpi',108),('hdpi',162),('xhdpi',216),('xxhdpi',324),('xxxhdpi',432)]:
         d=os.path.join(base,f'mipmap-{density}')
         canvas=Image.new('RGBA',(size,size),(0,0,0,0))
-        w=int(size*0.72); h=int(logo_rgba.height*w/logo_rgba.width)
+        w=int(size*0.44); h=int(logo_rgba.height*w/logo_rgba.width)
         canvas.alpha_composite(logo_rgba.resize((w,h),Image.LANCZOS),((size-w)//2,(size-h)//2))
         canvas.save(os.path.join(d,'ic_launcher_foreground.png'))
 except ImportError:
-    pass
+    for density, size in [('mdpi',48),('hdpi',72),('xhdpi',96),('xxhdpi',144),('xxxhdpi',192)]:
+        d=os.path.join(base,f'mipmap-{density}'); os.makedirs(d,exist_ok=True)
+        src.resize((size,size),Image.LANCZOS).save(os.path.join(d,'ic_launcher.png'))
+        src.resize((size,size),Image.LANCZOS).save(os.path.join(d,'ic_launcher_round.png'))
 PYEOF
 fi
 
@@ -60,7 +72,7 @@ fi
   -I "$ANDROID_JAR" \
   --manifest app/src/main/AndroidManifest.xml \
   -A "$BUILD/assets" \
-  --version-code 1 --version-name 1.0 \
+  --version-code 2 --version-name 1.1 \
   "$BUILD/res.zip"
 
 # Compile Java and dex it
