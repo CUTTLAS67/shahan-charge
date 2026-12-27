@@ -380,36 +380,6 @@ function drawChart(animate = true) {
   ctx.restore();
   }
 
-  // برچسب درصد و مبلغ هر بخش
-  ctx.globalAlpha = progress;
-  ctx.font = '800 12px Tahoma';
-  ctx.textBaseline = 'middle';
-  geometry.forEach(slice => {
-    const mid = (slice.start + slice.end) / 2;
-    const edgeX = cx + Math.cos(mid) * rx;
-    const edgeY = cy + Math.sin(mid) * ry;
-    const labelX = Math.max(58, Math.min(width - 58, cx + Math.cos(mid) * (rx + 42)));
-    const labelY = Math.max(22, Math.min(height - 28, cy + Math.sin(mid) * (ry + 42)));
-    ctx.beginPath();
-    ctx.moveTo(edgeX, edgeY);
-    ctx.lineTo(labelX, labelY);
-    ctx.strokeStyle = slice.colors[1];
-    ctx.lineWidth = 1.6;
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(edgeX, edgeY, 3.2, 0, Math.PI * 2);
-    ctx.fillStyle = slice.colors[1];
-    ctx.fill();
-    ctx.fillStyle = dark ? '#e2e8f0' : '#334155';
-    ctx.textAlign = 'center';
-    const percent = Math.round(slice.value / total * 100);
-    ctx.fillText(`${slice.label} ${fa(percent)}٪`, labelX, labelY - 8);
-    ctx.font = '11px Tahoma';
-    ctx.fillStyle = dark ? '#94a3b8' : '#64748b';
-    ctx.fillText(`${money(slice.value)} تومان`, labelX, labelY + 9);
-    ctx.font = '800 12px Tahoma';
-  });
-  ctx.globalAlpha = 1;
   };
   cancelAnimationFrame(drawChart._anim);
   if (animate && total && window.requestAnimationFrame && !isLite() && !reducedMotion()) {

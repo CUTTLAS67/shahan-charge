@@ -1,5 +1,5 @@
 /* سرویس‌ورکر شارژ ساختمان شاهان — کش آفلاین */
-const CACHE_NAME = 'shahan-charge-v14';
+const CACHE_NAME = 'shahan-charge-v15';
 const ASSETS = [
   './',
   './index.html',
