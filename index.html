@@ -64,18 +64,6 @@
               <label for="desc">توضیحات <small id="descHint">(برای برداشت الزامی است)</small></label>
               <textarea id="desc" rows="2" placeholder="مثلاً: پرداخت شارژ ماهانه / قبض آب"></textarea>
             </div>
-            <div class="field full">
-              <label>تصویر رسید (اختیاری)</label>
-              <div class="receipt">
-                <button type="button" id="receiptBtn" class="receipt-button">📷 انتخاب تصویر رسید</button>
-                <input type="file" id="receiptFile" accept="image/*" hidden>
-                <div class="receipt-preview" id="receiptPreview">
-                  <img id="receiptThumb" alt="پیش‌نمایش رسید">
-                  <span class="receipt-info">رسید انتخاب شد.</span>
-                  <button type="button" id="clearReceipt" class="clear">حذف رسید</button>
-                </div>
-              </div>
-            </div>
           </div>
           <p id="formError" class="error" role="alert" hidden></p>
           <button class="submit" id="saveBtn" type="submit">ثبت تراکنش</button>
@@ -100,8 +88,8 @@
           <div class="progress-label"><span>درصد پرداخت واحدها</span><strong id="paidPercent">۰٪</strong></div>
           <div class="progress"><div id="paidBar"></div></div>
         </div>
-        <canvas id="chart" height="220" aria-label="نمودار واریز و برداشت شش ماه اخیر"></canvas>
-        <p class="legend"><span class="dot green-dot"></span> واریز <span class="dot red-dot"></span> برداشت — شش ماه اخیر</p>
+        <canvas id="chart" height="260" aria-label="نمودار دایره‌ای سه‌بعدی واریز و برداشت ماه انتخابی"></canvas>
+        <p class="legend"><span class="dot green-dot"></span> واریز <span class="dot red-dot"></span> برداشت — ماه انتخابی</p>
         <h3 class="sub-title">هزینه‌ها به تفکیک دسته</h3>
         <div id="categoryTotals" class="chips"></div>
         <h3 class="sub-title">وضعیت پرداخت واحدها</h3>
@@ -129,13 +117,12 @@
       </section>
 
       <section class="section">
-        <h2 class="section-title">پشتیبان‌گیری و گزارش</h2>
+        <h2 class="section-title">پشتیبان‌گیری و خروجی</h2>
         <div class="backup">
           <button id="exportBtn" type="button">خروجی JSON</button>
           <button id="importBtn" type="button">بازیابی JSON</button>
           <input type="file" id="importFile" accept="application/json,.json" hidden>
           <button id="excelBtn" type="button">خروجی Excel</button>
-          <button id="printBtn" type="button">🖨 گزارش ماهانه (چاپ / PDF)</button>
         </div>
         <p class="note">داده‌ها روی همین دستگاه ذخیره می‌شوند؛ به‌صورت دوره‌ای پشتیبان بگیرید.</p>
       </section>
@@ -143,10 +130,6 @@
     </div>
   </main>
 </div>
-
-<section id="printReport" aria-hidden="true"></section>
-
-<div id="modal" class="modal"><img id="modalImg" alt="تصویر رسید"></div>
 
 <script src="logic.js"></script>
 <script src="app.js"></script>

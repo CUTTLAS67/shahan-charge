@@ -21,15 +21,24 @@ function todayJalali() {
 const now = todayJalali();
 
 let entries = load();
-let receiptData = '';
 let editId = null;
 let selectedSummaryKey = L.monthKey(now.year, now.month);
 let selectedTransactionKey = selectedSummaryKey;
 
+function normalizeEntry(entry) {
+  if (!entry || typeof entry !== 'object') return entry;
+  const { receipt, ...rest } = entry;
+  return rest;
+}
 function load() {
   try {
     const data = JSON.parse(localStorage.getItem(KEY) || '[]');
-    return Array.isArray(data) ? data : [];
+    if (!Array.isArray(data)) return [];
+    const normalized = data.map(normalizeEntry);
+    if (data.some(e => e && typeof e === 'object' && 'receipt' in e)) {
+      try { localStorage.setItem(KEY, JSON.stringify(normalized)); } catch {}
+    }
+    return normalized;
   } catch { return []; }
 }
 function save() {
@@ -46,8 +55,8 @@ function fillSelect(el, options, selected) {
 }
 
 /* ---------- راه‌اندازی فرم ---------- */
-const PRESETS = [300000, 400000, 500000];
-let presetAmount = 400000;
+const DEPOSIT_AMOUNT = 400000;
+let selectedDepositAmount = DEPOSIT_AMOUNT;
 
 function initForm() {
   fillSelect($('unit'), L.UNITS.map(u => ({ v: u, t: 'واحد ' + fa(u) })));
@@ -59,16 +68,12 @@ function initForm() {
   fillSelect($('month'), L.MONTHS.map((t, i) => ({ v: i + 1, t })), now.month);
   refreshDays(now.day);
 
-  $('amountPresets').innerHTML =
-    PRESETS.map(a => `<button type="button" class="amount-btn${a === presetAmount ? ' active' : ''}" data-a="${a}">${money(a)} تومان</button>`).join('') +
-    '<button type="button" class="amount-btn" data-a="custom">مبلغ دلخواه</button>';
   $('amountPresets').addEventListener('click', ev => {
     const btn = ev.target.closest('.amount-btn'); if (!btn) return;
-    document.querySelectorAll('.amount-btn').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    if (btn.dataset.a === 'custom') { presetAmount = 0; $('customBox').classList.add('show'); $('amount').focus(); }
-    else { presetAmount = Number(btn.dataset.a); $('customBox').classList.remove('show'); }
+    selectedDepositAmount = DEPOSIT_AMOUNT;
+    renderAmountUI();
   });
+  renderAmountUI();
 
   document.querySelectorAll('input[name=type]').forEach(r =>
     r.addEventListener('change', updateTypeUI));
@@ -82,13 +87,30 @@ function refreshDays(selectedDay) {
   fillSelect($('day'), Array.from({ length: max }, (_, i) => ({ v: i + 1, t: fa(i + 1) })), current);
 }
 function currentType() { return document.querySelector('input[name=type]:checked').value; }
+function renderAmountUI() {
+  const isWithdraw = currentType() === 'withdraw';
+  if (isWithdraw) {
+    $('amountPresets').innerHTML = '';
+    $('customBox').classList.add('show');
+    return;
+  }
+  const isStandard = selectedDepositAmount === DEPOSIT_AMOUNT;
+  $('amountPresets').innerHTML =
+    `<button type="button" class="amount-btn${isStandard ? ' active' : ''}" data-a="${DEPOSIT_AMOUNT}">${money(DEPOSIT_AMOUNT)} تومان</button>` +
+    (isStandard ? '' :
+      `<span class="amount-note">مبلغ ثبت‌شده قبلی: ${money(selectedDepositAmount)} تومان</span>`);
+  $('customBox').classList.remove('show');
+}
 function updateTypeUI() {
   const isWithdraw = currentType() === 'withdraw';
   $('categoryField').hidden = !isWithdraw;
   $('descHint').textContent = isWithdraw ? '(الزامی)' : '(اختیاری)';
+  renderAmountUI();
 }
 function currentAmount() {
-  return presetAmount || Number($('amount').value || 0);
+  return currentType() === 'withdraw'
+    ? Number($('amount').value || 0)
+    : selectedDepositAmount;
 }
 function showError(messages) {
   const box = $('formError');
@@ -99,18 +121,15 @@ function showError(messages) {
 
 /* ---------- ثبت و ویرایش ---------- */
 function resetForm() {
-  editId = null; receiptData = '';
+  editId = null;
   $('entryForm').reset();
   $('deposit').checked = true;
   fillSelect($('year'), Array.from({ length: 16 }, (_, i) => ({ v: 1400 + i, t: fa(1400 + i) })), now.year);
   fillSelect($('month'), L.MONTHS.map((t, i) => ({ v: i + 1, t })), now.month);
   refreshDays(now.day);
-  presetAmount = 400000;
-  document.querySelectorAll('.amount-btn').forEach(b =>
-    b.classList.toggle('active', b.dataset.a === '400000'));
-  $('customBox').classList.remove('show');
-  $('receiptPreview').classList.remove('show');
-  $('receiptFile').value = '';
+  selectedDepositAmount = DEPOSIT_AMOUNT;
+  $('amount').value = '';
+  renderAmountUI();
   $('saveBtn').textContent = 'ثبت تراکنش';
   $('cancelEdit').hidden = true;
   showError([]);
@@ -123,7 +142,7 @@ $('entryForm').addEventListener('submit', ev => {
     id: editId || Date.now(),
     year: Number($('year').value), month: Number($('month').value), day: Number($('day').value),
     unit: Number($('unit').value), amount: currentAmount(), type: currentType(),
-    desc: $('desc').value.trim(), receipt: receiptData
+    desc: $('desc').value.trim()
   };
   if (entry.type === 'withdraw') entry.category = $('category').value;
 
@@ -147,39 +166,6 @@ $('entryForm').addEventListener('submit', ev => {
   if (save()) { render(); resetForm(); }
 });
 $('cancelEdit').addEventListener('click', resetForm);
-
-/* ---------- رسید ---------- */
-function compressImage(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const max = 1100, scale = Math.min(1, max / Math.max(img.width, img.height));
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.round(img.width * scale);
-        canvas.height = Math.round(img.height * scale);
-        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL('image/jpeg', 0.72));
-      };
-      img.onerror = reject; img.src = reader.result;
-    };
-    reader.onerror = reject; reader.readAsDataURL(file);
-  });
-}
-$('receiptBtn').addEventListener('click', () => $('receiptFile').click());
-$('receiptFile').addEventListener('change', async () => {
-  const file = $('receiptFile').files[0]; if (!file) return;
-  try {
-    receiptData = await compressImage(file);
-    $('receiptThumb').src = receiptData;
-    $('receiptPreview').classList.add('show');
-  } catch { alert('خواندن تصویر رسید انجام نشد.'); }
-});
-$('clearReceipt').addEventListener('click', () => {
-  receiptData = ''; $('receiptFile').value = '';
-  $('receiptPreview').classList.remove('show');
-});
 
 /* ---------- نمایش ---------- */
 function availableMonths() {
@@ -235,32 +221,133 @@ function render() {
 
 function drawChart() {
   const canvas = $('chart');
-  const data = L.lastMonths(entries, now, 6);
+  const { year, month } = parseKey(selectedSummaryKey);
+  const summary = L.summarize(entries, year, month);
+  const slices = [
+    { label: 'واریز', value: summary.deposit,
+      colors: ['#22d3ee', '#10b981', '#84cc16'], side: '#047857' },
+    { label: 'برداشت', value: summary.withdraw,
+      colors: ['#fb7185', '#f97316', '#facc15'], side: '#be123c' }
+  ];
+  const total = slices.reduce((sum, slice) => sum + slice.value, 0);
   const dpr = window.devicePixelRatio || 1;
-  const width = canvas.clientWidth || 600, height = 220;
+  const width = canvas.clientWidth || 600, height = 260;
   canvas.width = width * dpr; canvas.height = height * dpr;
+  canvas.style.height = height + 'px';
   const ctx = canvas.getContext('2d');
-  ctx.scale(dpr, dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, width, height);
-  const max = Math.max(1, ...data.flatMap(d => [d.deposit, d.withdraw]));
-  const pad = 28, chartH = height - pad - 18;
-  const groupW = (width - 16) / data.length;
-  const barW = Math.min(26, groupW / 3);
+
   const dark = document.body.classList.contains('dark');
-  ctx.font = '11px Tahoma'; ctx.textAlign = 'center';
-  data.forEach((d, i) => {
-    // RTL: جدیدترین ماه سمت چپ نیست؛ از راست به چپ رسم می‌شود
-    const cx = width - 8 - groupW * i - groupW / 2;
-    const depH = d.deposit / max * chartH, witH = d.withdraw / max * chartH;
-    ctx.fillStyle = '#10b981';
-    ctx.fillRect(cx - barW - 2, pad + chartH - depH, barW, depH);
-    ctx.fillStyle = '#ef4444';
-    ctx.fillRect(cx + 2, pad + chartH - witH, barW, witH);
-    ctx.fillStyle = dark ? '#cbd5e1' : '#475569';
-    ctx.fillText(d.label, cx, height - 4);
+  const cx = width / 2, cy = 112;
+  const rx = Math.max(72, Math.min(175, width * 0.31));
+  const ry = rx * 0.58;
+  const depth = 24;
+
+  // سایه نرم زیر نمودار
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(cx, cy + ry + depth + 14, rx * 0.92, 15, 0, 0, Math.PI * 2);
+  ctx.fillStyle = dark ? 'rgba(0,0,0,.38)' : 'rgba(15,23,42,.16)';
+  ctx.filter = 'blur(7px)';
+  ctx.fill();
+  ctx.restore();
+
+  if (!total) {
+    for (let y = depth; y >= 0; y--) {
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + y, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fillStyle = y ? (dark ? '#334155' : '#cbd5e1') : (dark ? '#475569' : '#e2e8f0');
+      ctx.fill();
+    }
+    ctx.fillStyle = dark ? '#cbd5e1' : '#64748b';
+    ctx.font = '700 13px Tahoma';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('در این ماه واریز یا برداشتی ثبت نشده است', cx, cy);
+    return;
+  }
+
+  let angle = -Math.PI / 2;
+  const geometry = slices.map(slice => {
+    const sweep = slice.value / total * Math.PI * 2;
+    const item = { ...slice, start: angle, end: angle + sweep, sweep };
+    angle += sweep;
+    return item;
+  }).filter(slice => slice.value > 0);
+
+  const slicePath = (slice, centerY) => {
+    ctx.beginPath();
+    ctx.moveTo(cx, centerY);
+    ctx.ellipse(cx, centerY, rx, ry, 0, slice.start, slice.end);
+    ctx.closePath();
+  };
+
+  // بدنه سه‌بعدی: لایه‌های تیره‌تر زیر سطح اصلی
+  for (let y = depth; y >= 1; y--) {
+    geometry.forEach(slice => {
+      slicePath(slice, cy + y);
+      ctx.fillStyle = slice.side;
+      ctx.fill();
+    });
+  }
+
+  // سطح اصلی با گرادیان‌های شاداب
+  geometry.forEach(slice => {
+    const gradient = ctx.createLinearGradient(cx - rx, cy - ry, cx + rx, cy + ry);
+    gradient.addColorStop(0, slice.colors[0]);
+    gradient.addColorStop(0.55, slice.colors[1]);
+    gradient.addColorStop(1, slice.colors[2]);
+    slicePath(slice, cy);
+    ctx.fillStyle = gradient;
+    ctx.fill();
+    ctx.strokeStyle = dark ? '#0f172a' : '#ffffff';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
   });
-  ctx.strokeStyle = dark ? '#334155' : '#e5e7eb';
-  ctx.beginPath(); ctx.moveTo(8, pad + chartH); ctx.lineTo(width - 8, pad + chartH); ctx.stroke();
+
+  // برق ملایم روی سطح برای حس حجم
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+  ctx.clip();
+  const shine = ctx.createRadialGradient(cx - rx * .35, cy - ry * .55, 5,
+    cx - rx * .2, cy - ry * .25, rx * 1.15);
+  shine.addColorStop(0, 'rgba(255,255,255,.42)');
+  shine.addColorStop(0.45, 'rgba(255,255,255,.10)');
+  shine.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = shine;
+  ctx.fillRect(cx - rx, cy - ry, rx * 2, ry * 2);
+  ctx.restore();
+
+  // برچسب درصد و مبلغ هر بخش
+  ctx.font = '800 12px Tahoma';
+  ctx.textBaseline = 'middle';
+  geometry.forEach(slice => {
+    const mid = (slice.start + slice.end) / 2;
+    const edgeX = cx + Math.cos(mid) * rx;
+    const edgeY = cy + Math.sin(mid) * ry;
+    const labelX = Math.max(58, Math.min(width - 58, cx + Math.cos(mid) * (rx + 42)));
+    const labelY = Math.max(22, Math.min(height - 28, cy + Math.sin(mid) * (ry + 42)));
+    ctx.beginPath();
+    ctx.moveTo(edgeX, edgeY);
+    ctx.lineTo(labelX, labelY);
+    ctx.strokeStyle = slice.colors[1];
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(edgeX, edgeY, 3.2, 0, Math.PI * 2);
+    ctx.fillStyle = slice.colors[1];
+    ctx.fill();
+    ctx.fillStyle = dark ? '#e2e8f0' : '#334155';
+    ctx.textAlign = 'center';
+    const percent = Math.round(slice.value / total * 100);
+    ctx.fillText(`${slice.label} ${fa(percent)}٪`, labelX, labelY - 8);
+    ctx.font = '11px Tahoma';
+    ctx.fillStyle = dark ? '#94a3b8' : '#64748b';
+    ctx.fillText(`${money(slice.value)} تومان`, labelX, labelY + 9);
+    ctx.font = '800 12px Tahoma';
+  });
 }
 
 function renderUnitHistory() {
@@ -308,7 +395,6 @@ function renderEntries() {
       <div class="entry-details">
         <div>توضیحات: <strong>${esc(e.desc || 'بدون توضیح')}</strong></div>
         <div class="entry-actions">
-          ${e.receipt ? `<button type="button" class="mini" data-receipt="${esc(e.id)}">📷 مشاهده رسید</button>` : ''}
           <button type="button" class="mini" data-edit="${esc(e.id)}">ویرایش</button>
           <button type="button" class="mini" data-del="${esc(e.id)}">حذف</button>
         </div>
@@ -318,14 +404,8 @@ function renderEntries() {
 }
 
 $('entries').addEventListener('click', ev => {
-  const receiptBtn = ev.target.closest('[data-receipt]');
   const delBtn = ev.target.closest('[data-del]');
   const editBtn = ev.target.closest('[data-edit]');
-  if (receiptBtn) {
-    const e = entries.find(x => String(x.id) === receiptBtn.dataset.receipt);
-    if (e && e.receipt) { $('modalImg').src = e.receipt; $('modal').classList.add('show'); }
-    return;
-  }
   if (delBtn) {
     if (confirm('این تراکنش حذف شود؟')) {
       entries = entries.filter(x => String(x.id) !== delBtn.dataset.del);
@@ -339,19 +419,12 @@ $('entries').addEventListener('click', ev => {
     editId = e.id;
     $('unit').value = e.unit;
     document.getElementById(e.type).checked = true;
+    selectedDepositAmount = Number(e.amount) || DEPOSIT_AMOUNT;
+    $('amount').value = e.amount;
     updateTypeUI();
     if (e.category) $('category').value = e.category;
     $('year').value = e.year; $('month').value = e.month; refreshDays(Number(e.day));
     $('desc').value = e.desc || '';
-    receiptData = e.receipt || '';
-    $('receiptPreview').classList.toggle('show', Boolean(receiptData));
-    if (receiptData) $('receiptThumb').src = receiptData;
-    const preset = PRESETS.includes(Number(e.amount));
-    presetAmount = preset ? Number(e.amount) : 0;
-    document.querySelectorAll('.amount-btn').forEach(b =>
-      b.classList.toggle('active', preset ? Number(b.dataset.a) === Number(e.amount) : b.dataset.a === 'custom'));
-    $('customBox').classList.toggle('show', !preset);
-    if (!preset) $('amount').value = e.amount;
     $('saveBtn').textContent = 'ذخیره تغییرات';
     $('cancelEdit').hidden = false;
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -360,7 +433,6 @@ $('entries').addEventListener('click', ev => {
   const head = ev.target.closest('[data-toggle]');
   if (head) head.closest('.entry').classList.toggle('open');
 });
-$('modal').addEventListener('click', () => $('modal').classList.remove('show'));
 $('search').addEventListener('input', renderEntries);
 $('filterUnit').addEventListener('change', renderEntries);
 $('summaryMonth').addEventListener('change', () => { selectedSummaryKey = $('summaryMonth').value; render(); });
@@ -368,7 +440,7 @@ $('transactionMonth').addEventListener('change', () => { selectedTransactionKey 
 $('historyUnit').addEventListener('change', renderUnitHistory);
 window.addEventListener('resize', drawChart);
 
-/* ---------- پشتیبان‌گیری، خروجی و گزارش چاپی ---------- */
+/* ---------- پشتیبان‌گیری و خروجی ---------- */
 function downloadBlob(blob, name) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -400,7 +472,9 @@ $('importFile').addEventListener('change', () => {
       const parsed = JSON.parse(reader.result);
       const data = Array.isArray(parsed) ? parsed : parsed.entries;
       if (!Array.isArray(data)) throw new Error('ساختار فایل صحیح نیست');
-      const valid = data.filter(e => e && typeof e === 'object' && 'amount' in e && 'type' in e);
+      const valid = data
+        .filter(e => e && typeof e === 'object' && 'amount' in e && 'type' in e)
+        .map(normalizeEntry);
       if (!confirm(`اطلاعات فعلی با ${fa(valid.length)} تراکنش پشتیبان جایگزین شود؟`)) return;
       entries = valid;
       if (save()) { render(); alert('بازیابی با موفقیت انجام شد.'); }
@@ -412,12 +486,12 @@ $('importFile').addEventListener('change', () => {
 });
 
 $('excelBtn').addEventListener('click', () => {
-  const rows = [['ردیف','سال','ماه','روز','واحد','نوع تراکنش','دسته هزینه','مبلغ (تومان)','توضیحات','رسید']];
+  const rows = [['ردیف','سال','ماه','روز','واحد','نوع تراکنش','دسته هزینه','مبلغ (تومان)','توضیحات']];
   entries.slice()
     .sort((a, b) => (b.year - a.year) || (b.month - a.month) || (b.day - a.day))
     .forEach((e, i) => rows.push([i + 1, e.year, L.MONTHS[(Number(e.month) || 1) - 1] || e.month, e.day,
       e.unit, e.type === 'deposit' ? 'واریز' : 'برداشت', e.category || '', e.amount,
-      e.desc || '', e.receipt ? 'دارد' : 'ندارد']));
+      e.desc || '']));
   const cell = v => `<td>${esc(v ?? '')}</td>`;
   const table = rows.map(r => `<tr>${r.map(cell).join('')}</tr>`).join('');
   const html = `<html><head><meta charset="UTF-8"><style>
@@ -425,45 +499,6 @@ $('excelBtn').addEventListener('click', () => {
     td{border:1px solid #bbb;padding:7px}</style></head><body><table>${table}</table></body></html>`;
   downloadBlob(new Blob(['\ufeff', html], { type: 'application/vnd.ms-excel;charset=utf-8' }),
     'shahan-charge-report.xls');
-});
-
-$('printBtn').addEventListener('click', () => {
-  const { year, month } = parseKey(selectedSummaryKey);
-  const s = L.summarize(entries, year, month);
-  const totals = L.categoryTotals(entries, year, month);
-  const monthEntries = entries
-    .filter(e => Number(e.year) === year && Number(e.month) === month)
-    .sort((a, b) => (a.day - b.day) || (Number(a.id) - Number(b.id)));
-  const unitRows = L.UNITS.map(u => {
-    const paid = monthEntries
-      .filter(e => e.type === 'deposit' && Number(e.unit) === u)
-      .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
-    return `<tr><td>واحد ${fa(u)}</td><td>${paid ? 'پرداخت شده' : 'پرداخت نشده'}</td>
-      <td>${paid ? money(paid) : '—'}</td></tr>`;
-  }).join('');
-  const entryRows = monthEntries.map((e, i) =>
-    `<tr><td>${fa(i + 1)}</td><td>${fa(e.year)}/${fa(e.month)}/${fa(e.day)}</td>
-     <td>واحد ${fa(e.unit)}</td><td>${e.type === 'deposit' ? 'واریز' : 'برداشت'}</td>
-     <td>${esc(e.category || '—')}</td><td>${money(e.amount)}</td><td>${esc(e.desc || '')}</td></tr>`).join('');
-  const categoryRows = L.CATEGORIES
-    .map(c => `<tr><td>${esc(c)}</td><td>${money(totals[c])}</td></tr>`).join('');
-
-  $('printReport').innerHTML = `
-    <h1>گزارش شارژ ساختمان شاهان</h1>
-    <p style="text-align:center">${L.MONTHS[month - 1]} ${fa(year)}</p>
-    <table><tr><th>مجموع واریز (تومان)</th><th>مجموع برداشت (تومان)</th>
-      <th>موجودی ماه (تومان)</th><th>موجودی کل صندوق (تومان)</th><th>درصد پرداخت واحدها</th></tr>
-      <tr><td>${money(s.deposit)}</td><td>${money(s.withdraw)}</td><td>${money(s.balance)}</td>
-      <td>${money(L.totalBalance(entries))}</td><td>${fa(s.paidPercent)}٪</td></tr></table>
-    <h2>وضعیت پرداخت واحدها</h2>
-    <table><tr><th>واحد</th><th>وضعیت</th><th>مبلغ پرداختی (تومان)</th></tr>${unitRows}</table>
-    <h2>هزینه‌ها به تفکیک دسته</h2>
-    <table><tr><th>دسته</th><th>مبلغ (تومان)</th></tr>${categoryRows}</table>
-    <h2>تراکنش‌های ماه</h2>
-    <table><tr><th>ردیف</th><th>تاریخ</th><th>واحد</th><th>نوع</th><th>دسته</th>
-      <th>مبلغ (تومان)</th><th>توضیحات</th></tr>${entryRows || '<tr><td colspan="7">تراکنشی ثبت نشده است.</td></tr>'}</table>
-    <p class="foot">تهیه‌شده با اپلیکیشن شارژ ساختمان شاهان</p>`;
-  window.print();
 });
 
 /* ---------- حالت تیره و راه‌اندازی ---------- */
