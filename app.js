@@ -6,6 +6,11 @@ const $ = id => document.getElementById(id);
 const KEY = 'shahan-charge-entries';
 const EXPORT_KEY = 'shahan-charge-last-export';
 const THEME_KEY = 'shahan-charge-theme';
+const LITE_KEY = 'shahan-charge-lite';
+/* حالت سبک: روی گوشی‌های قدیمی/رم پایین انیمیشن‌ها حذف می‌شوند */
+const isLite = () => document.documentElement.classList.contains('lite');
+const reducedMotion = () =>
+  window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const FA_DIGITS = ['۰','۱','۲','۳','۴','۵','۶','۷','۸','۹'];
 const fa = n => String(n).replace(/\d/g, d => FA_DIGITS[d]);
 const money = n => fa(Number(n || 0).toLocaleString('en-US'));
@@ -190,10 +195,10 @@ function parseKey(key) { const [y, m] = key.split('-').map(Number); return { yea
 function countUp(el, value, format) {
   const from = Number(el._shownValue || 0);
   el._shownValue = value;
-  if (from === value || !window.requestAnimationFrame) {
+  if (from === value || !window.requestAnimationFrame || isLite() || reducedMotion()) {
     el.textContent = format(value); return;
   }
-  const start = performance.now(), duration = 550;
+  const start = performance.now(), duration = 450;
   cancelAnimationFrame(el._countAnim);
   const step = t => {
     const p = Math.min(1, (t - start) / duration);
@@ -229,7 +234,7 @@ function render() {
   countUp($('dashCount'), s.count, v => fa(v));
   countUp($('dashPaid'), s.paidUnits.length, v => fa(v) + ' از ' + fa(L.UNITS.length));
   countUp($('paidPercent'), s.paidPercent, v => fa(v) + '٪');
-  $('paidBar').style.width = s.paidPercent + '%';
+  $('paidBar').style.transform = 'scaleX(' + (s.paidPercent / 100) + ')';
 
   const totals = L.categoryTotals(entries, year, month);
   $('categoryTotals').innerHTML = L.CATEGORIES
@@ -265,8 +270,10 @@ function drawChart(animate = true) {
       colors: ['#fb7185', '#f97316', '#facc15'], side: '#be123c' }
   ];
   const total = slices.reduce((sum, slice) => sum + slice.value, 0);
-  const dpr = window.devicePixelRatio || 1;
+  /* سقف وضوح بوم برای گوشی‌های ضعیف: رندر ارزان‌تر، ظاهر تقریباً همان */
+  const dpr = Math.min(window.devicePixelRatio || 1, isLite() ? 1 : 1.5);
   const width = canvas.clientWidth || 600, height = 260;
+  drawChart._width = width;
   canvas.width = width * dpr; canvas.height = height * dpr;
   canvas.style.height = height + 'px';
   const ctx = canvas.getContext('2d');
@@ -281,17 +288,21 @@ function drawChart(animate = true) {
   const drawFrame = progress => {
   const frameDepth = Math.round(depth * progress);
 
-  // سایه نرم زیر نمودار
+  // سایه نرم زیر نمودار با گرادیان (بدون فیلتر بلور گران)
   ctx.save();
+  ctx.translate(cx, cy + ry + frameDepth + 14);
+  ctx.scale(1, 15 / (rx * 0.92));
+  const shadowGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, rx * 0.92);
+  shadowGrad.addColorStop(0, dark ? 'rgba(0,0,0,.38)' : 'rgba(15,23,42,.18)');
+  shadowGrad.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.beginPath();
-  ctx.ellipse(cx, cy + ry + frameDepth + 14, rx * 0.92, 15, 0, 0, Math.PI * 2);
-  ctx.fillStyle = dark ? 'rgba(0,0,0,.38)' : 'rgba(15,23,42,.16)';
-  ctx.filter = 'blur(7px)';
+  ctx.arc(0, 0, rx * 0.92, 0, Math.PI * 2);
+  ctx.fillStyle = shadowGrad;
   ctx.fill();
   ctx.restore();
 
   if (!total) {
-    for (let y = frameDepth; y >= 0; y--) {
+    for (let y = frameDepth; y >= 0; y -= 4) {
       ctx.beginPath();
       ctx.ellipse(cx, cy + y, rx, ry, 0, 0, Math.PI * 2);
       ctx.fillStyle = y ? (dark ? '#334155' : '#cbd5e1') : (dark ? '#475569' : '#e2e8f0');
@@ -320,10 +331,20 @@ function drawChart(animate = true) {
     ctx.closePath();
   };
 
-  // بدنه سه‌بعدی: لایه‌های تیره‌تر زیر سطح اصلی
-  for (let y = frameDepth; y >= 1; y--) {
+  // بدنه سه‌بعدی: دیواره کناری هر برش با یک مسیر (به‌جای ۲۴ لایه روی هم)
+  const sidePath = slice => {
+    const sx = cx + Math.cos(slice.start) * rx, sy = cy + Math.sin(slice.start) * ry;
+    const ex = cx + Math.cos(slice.end) * rx, ey = cy + Math.sin(slice.end) * ry;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.ellipse(cx, cy, rx, ry, 0, slice.start, slice.end);
+    ctx.lineTo(ex, ey + frameDepth);
+    ctx.ellipse(cx, cy + frameDepth, rx, ry, 0, slice.end, slice.start, true);
+    ctx.closePath();
+  };
+  if (frameDepth > 0) {
     geometry.forEach(slice => {
-      slicePath(slice, cy + y);
+      sidePath(slice);
       ctx.fillStyle = slice.side;
       ctx.fill();
     });
@@ -343,7 +364,8 @@ function drawChart(animate = true) {
     ctx.stroke();
   });
 
-  // برق ملایم روی سطح برای حس حجم
+  // برق ملایم روی سطح برای حس حجم (در حالت سبک حذف می‌شود)
+  if (!isLite()) {
   ctx.save();
   ctx.beginPath();
   ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
@@ -356,6 +378,7 @@ function drawChart(animate = true) {
   ctx.fillStyle = shine;
   ctx.fillRect(cx - rx, cy - ry, rx * 2, ry * 2);
   ctx.restore();
+  }
 
   // برچسب درصد و مبلغ هر بخش
   ctx.globalAlpha = progress;
@@ -389,8 +412,8 @@ function drawChart(animate = true) {
   ctx.globalAlpha = 1;
   };
   cancelAnimationFrame(drawChart._anim);
-  if (animate && total && window.requestAnimationFrame) {
-    const start = performance.now(), duration = 750;
+  if (animate && total && window.requestAnimationFrame && !isLite() && !reducedMotion()) {
+    const start = performance.now(), duration = 450;
     const step = t => {
       const p = Math.min(1, (t - start) / duration);
       drawFrame(1 - Math.pow(1 - p, 3));
@@ -488,7 +511,14 @@ $('filterUnit').addEventListener('change', renderEntries);
 $('summaryMonth').addEventListener('change', () => { selectedSummaryKey = $('summaryMonth').value; render(); });
 $('transactionMonth').addEventListener('change', () => { selectedTransactionKey = $('transactionMonth').value; renderEntries(); });
 $('historyUnit').addEventListener('change', renderUnitHistory);
-window.addEventListener('resize', () => drawChart(false));
+/* فقط وقتی عرض واقعاً عوض شد نمودار را دوباره بکش (اسکرول موبایل resize می‌فرستد) */
+let resizeTimer = null;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    if (($('chart').clientWidth || 0) !== drawChart._width) drawChart(false);
+  }, 160);
+});
 
 /* ---------- پشتیبان‌گیری و خروجی ---------- */
 function downloadBlob(blob, name) {
@@ -553,9 +583,25 @@ function applyTheme(dark) {
 $('themeToggle').addEventListener('click', () =>
   { applyTheme(!document.body.classList.contains('dark')); drawChart(false); });
 
+/* ---------- حالت سبک ---------- */
+function applyLite(on, savePref) {
+  document.documentElement.classList.toggle('lite', on);
+  const btn = $('liteToggle');
+  btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  btn.textContent = on ? '⚡ حالت سبک: روشن' : '⚡ حالت سبک';
+  if (savePref) {
+    try { localStorage.setItem(LITE_KEY, on ? '1' : '0'); } catch {}
+  }
+}
+$('liteToggle').addEventListener('click', () => {
+  applyLite(!isLite(), true);
+  render();
+});
+
 initForm();
 updateTypeUI();
 applyTheme(localStorage.getItem(THEME_KEY) === 'dark');
+applyLite(isLite(), false);
 render();
 
 if ('serviceWorker' in navigator) {

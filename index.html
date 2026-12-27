@@ -7,15 +7,29 @@
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#1e1b4b">
 <link rel="stylesheet" href="styles.css">
+<script>
+/* حالت سبک برای گوشی‌های قدیمی/رم پایین: قبل از اولین رندر فعال می‌شود */
+try {
+  var litePref = localStorage.getItem('shahan-charge-lite');
+  var autoLite = (navigator.deviceMemory && navigator.deviceMemory <= 2) ||
+    (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) ||
+    (navigator.connection && navigator.connection.saveData);
+  if (litePref === '1' || (litePref !== '0' && autoLite)) {
+    document.documentElement.classList.add('lite');
+  }
+} catch (e) {}
+</script>
 </head>
 <body>
-<div class="bg-orbs" aria-hidden="true"><span></span><span></span><span></span></div>
 <div class="wrap">
   <header class="hero">
     <div class="logo-ring"><img class="hero-logo" src="shahan-logo.png" alt="لوگوی ساختمان شاهان"></div>
     <span class="eyebrow">🏢 ساختمان شاهان</span>
     <h1>سیستم مدیریت شارژ ساختمان</h1>
-    <button id="themeToggle" class="theme-btn" type="button" aria-label="تغییر حالت روشن و تیره">🌙 حالت تیره</button>
+    <div class="hero-actions">
+      <button id="themeToggle" class="theme-btn" type="button" aria-label="تغییر حالت روشن و تیره">🌙 حالت تیره</button>
+      <button id="liteToggle" class="theme-btn" type="button" aria-pressed="false" aria-label="حالت سبک برای گوشی‌های قدیمی">⚡ حالت سبک</button>
+    </div>
     <svg class="skyline" viewBox="0 0 900 90" preserveAspectRatio="none" aria-hidden="true">
       <path d="M0 90V55h55V30h45v25h35V15h60v40h40V38h50v17h38V22h58v33h42V45h48v10h36V28h55v27h40V18h62v37h44V40h50v15h37V25h58v30h45v35z" fill="rgba(255,255,255,.07)"/>
       <g fill="#fde68a" opacity=".85">
