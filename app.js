@@ -198,7 +198,7 @@ function countUp(el, value, format) {
   if (from === value || !window.requestAnimationFrame || isLite() || reducedMotion()) {
     el.textContent = format(value); return;
   }
-  const start = performance.now(), duration = 450;
+  const start = performance.now(), duration = 550;
   cancelAnimationFrame(el._countAnim);
   const step = t => {
     const p = Math.min(1, (t - start) / duration);
@@ -270,8 +270,8 @@ function drawChart(animate = true) {
       colors: ['#fb7185', '#f97316', '#facc15'], side: '#be123c' }
   ];
   const total = slices.reduce((sum, slice) => sum + slice.value, 0);
-  /* سقف وضوح بوم برای گوشی‌های ضعیف: رندر ارزان‌تر، ظاهر تقریباً همان */
-  const dpr = Math.min(window.devicePixelRatio || 1, isLite() ? 1 : 1.5);
+  /* وضوح بوم: حالت عادی کامل، حالت سبک ارزان‌تر */
+  const dpr = Math.min(window.devicePixelRatio || 1, isLite() ? 1 : 2);
   const width = canvas.clientWidth || 600, height = 260;
   drawChart._width = width;
   canvas.width = width * dpr; canvas.height = height * dpr;
@@ -288,21 +288,31 @@ function drawChart(animate = true) {
   const drawFrame = progress => {
   const frameDepth = Math.round(depth * progress);
 
-  // سایه نرم زیر نمودار با گرادیان (بدون فیلتر بلور گران)
-  ctx.save();
-  ctx.translate(cx, cy + ry + frameDepth + 14);
-  ctx.scale(1, 15 / (rx * 0.92));
-  const shadowGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, rx * 0.92);
-  shadowGrad.addColorStop(0, dark ? 'rgba(0,0,0,.38)' : 'rgba(15,23,42,.18)');
-  shadowGrad.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.beginPath();
-  ctx.arc(0, 0, rx * 0.92, 0, Math.PI * 2);
-  ctx.fillStyle = shadowGrad;
-  ctx.fill();
-  ctx.restore();
+  // سایه نرم زیر نمودار: حالت عادی بلور، حالت سبک گرادیان ارزان
+  if (isLite()) {
+    ctx.save();
+    ctx.translate(cx, cy + ry + frameDepth + 14);
+    ctx.scale(1, 15 / (rx * 0.92));
+    const shadowGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, rx * 0.92);
+    shadowGrad.addColorStop(0, dark ? 'rgba(0,0,0,.38)' : 'rgba(15,23,42,.18)');
+    shadowGrad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.beginPath();
+    ctx.arc(0, 0, rx * 0.92, 0, Math.PI * 2);
+    ctx.fillStyle = shadowGrad;
+    ctx.fill();
+    ctx.restore();
+  } else {
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + ry + frameDepth + 14, rx * 0.92, 15, 0, 0, Math.PI * 2);
+    ctx.fillStyle = dark ? 'rgba(0,0,0,.38)' : 'rgba(15,23,42,.16)';
+    ctx.filter = 'blur(7px)';
+    ctx.fill();
+    ctx.restore();
+  }
 
   if (!total) {
-    for (let y = frameDepth; y >= 0; y -= 4) {
+    for (let y = frameDepth; y >= 0; y -= (isLite() ? 4 : 1)) {
       ctx.beginPath();
       ctx.ellipse(cx, cy + y, rx, ry, 0, 0, Math.PI * 2);
       ctx.fillStyle = y ? (dark ? '#334155' : '#cbd5e1') : (dark ? '#475569' : '#e2e8f0');
@@ -331,7 +341,7 @@ function drawChart(animate = true) {
     ctx.closePath();
   };
 
-  // بدنه سه‌بعدی: دیواره کناری هر برش با یک مسیر (به‌جای ۲۴ لایه روی هم)
+  // بدنه سه‌بعدی حالت سبک: دیواره کناری هر برش با یک مسیر
   const sidePath = slice => {
     const sx = cx + Math.cos(slice.start) * rx, sy = cy + Math.sin(slice.start) * ry;
     const ex = cx + Math.cos(slice.end) * rx, ey = cy + Math.sin(slice.end) * ry;
@@ -342,12 +352,21 @@ function drawChart(animate = true) {
     ctx.ellipse(cx, cy + frameDepth, rx, ry, 0, slice.end, slice.start, true);
     ctx.closePath();
   };
-  if (frameDepth > 0) {
+  if (frameDepth > 0 && isLite()) {
     geometry.forEach(slice => {
       sidePath(slice);
       ctx.fillStyle = slice.side;
       ctx.fill();
     });
+  } else if (frameDepth > 0) {
+    // بدنه سه‌بعدی کامل: لایه‌های تیره‌تر زیر سطح اصلی
+    for (let y = frameDepth; y >= 1; y--) {
+      geometry.forEach(slice => {
+        slicePath(slice, cy + y);
+        ctx.fillStyle = slice.side;
+        ctx.fill();
+      });
+    }
   }
 
   // سطح اصلی با گرادیان‌های شاداب
@@ -383,7 +402,7 @@ function drawChart(animate = true) {
   };
   cancelAnimationFrame(drawChart._anim);
   if (animate && total && window.requestAnimationFrame && !isLite() && !reducedMotion()) {
-    const start = performance.now(), duration = 450;
+    const start = performance.now(), duration = 750;
     const step = t => {
       const p = Math.min(1, (t - start) / duration);
       drawFrame(1 - Math.pow(1 - p, 3));
