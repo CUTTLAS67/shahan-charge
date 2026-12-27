@@ -51,11 +51,5 @@ const totals = L.categoryTotals(
 assert.strictEqual(totals['آب'], 150000);
 assert.strictEqual(totals['سایر'], 50000);
 
-// یادآوری پشتیبان‌گیری
-const nowMs = Date.parse('2026-12-26T00:00:00Z');
-assert.strictEqual(L.needsBackupReminder(null, nowMs, 5), true);
-assert.strictEqual(L.needsBackupReminder('2026-12-20T00:00:00Z', nowMs, 5), false);
-assert.strictEqual(L.needsBackupReminder('2026-11-01T00:00:00Z', nowMs, 5), true);
-assert.strictEqual(L.needsBackupReminder(null, nowMs, 0), false);
 
 console.log('همه تست‌ها موفق بودند ✅');

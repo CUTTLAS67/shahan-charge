@@ -5,30 +5,37 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>شارژ ساختمان شاهان</title>
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#111827">
+<meta name="theme-color" content="#1e1b4b">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+<div class="bg-orbs" aria-hidden="true"><span></span><span></span><span></span></div>
 <div class="wrap">
   <header class="hero">
-    <span class="eyebrow">دفتر شارژ ساختمان</span>
-    <h1>ساختمان شاهان</h1>
-    <p>ثبت و مدیریت شارژ ۹ واحد — کاملاً آفلاین</p>
+    <div class="logo-ring"><img class="hero-logo" src="shahan-logo.png" alt="لوگوی ساختمان شاهان"></div>
+    <span class="eyebrow">🏢 ساختمان شاهان</span>
+    <h1>سیستم مدیریت شارژ ساختمان</h1>
     <button id="themeToggle" class="theme-btn" type="button" aria-label="تغییر حالت روشن و تیره">🌙 حالت تیره</button>
+    <svg class="skyline" viewBox="0 0 900 90" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 90V55h55V30h45v25h35V15h60v40h40V38h50v17h38V22h58v33h42V45h48v10h36V28h55v27h40V18h62v37h44V40h50v15h37V25h58v30h45v35z" fill="rgba(255,255,255,.07)"/>
+      <g fill="#fde68a" opacity=".85">
+        <rect x="70" y="42" width="7" height="9" rx="1"/><rect x="88" y="42" width="7" height="9" rx="1"/>
+        <rect x="160" y="28" width="7" height="9" rx="1"/><rect x="178" y="42" width="7" height="9" rx="1"/>
+        <rect x="268" y="50" width="7" height="9" rx="1"/><rect x="345" y="34" width="7" height="9" rx="1"/>
+        <rect x="363" y="48" width="7" height="9" rx="1"/><rect x="455" y="58" width="7" height="9" rx="1"/>
+        <rect x="530" y="40" width="7" height="9" rx="1"/><rect x="625" y="30" width="7" height="9" rx="1"/>
+        <rect x="645" y="45" width="7" height="9" rx="1"/><rect x="735" y="52" width="7" height="9" rx="1"/>
+        <rect x="812" y="38" width="7" height="9" rx="1"/><rect x="830" y="52" width="7" height="9" rx="1"/>
+      </g>
+    </svg>
   </header>
 
-  <div id="backupReminder" class="reminder" hidden>
-    <span>⚠️ بیش از ۳۰ روز از آخرین پشتیبان‌گیری گذشته است. برای امنیت اطلاعات، خروجی JSON بگیرید.</span>
-    <button id="reminderExport" type="button">پشتیبان‌گیری</button>
-    <button id="reminderDismiss" type="button" aria-label="بستن">✕</button>
-  </div>
-
   <main class="app">
-    <div class="topbar"><strong>شارژ ساختمان شاهان</strong><span class="offline">● آفلاین</span></div>
+    <div class="topbar"><strong>🏠 شارژ ساختمان شاهان</strong><span class="offline"><span class="pulse-dot"></span> آفلاین</span></div>
     <div class="content">
 
       <section class="section">
-        <h2 class="section-title">ثبت تراکنش</h2>
+        <h2 class="section-title"><span class="title-icon">📝</span> ثبت تراکنش</h2>
         <form id="entryForm" novalidate>
           <div class="grid">
             <div class="field">
@@ -38,8 +45,8 @@
             <div class="field">
               <label>نوع تراکنش</label>
               <div class="choices">
-                <span class="choice deposit"><input type="radio" name="type" id="deposit" value="deposit" checked><label for="deposit">واریز شارژ</label></span>
-                <span class="choice withdraw"><input type="radio" name="type" id="withdraw" value="withdraw"><label for="withdraw">برداشت / هزینه</label></span>
+                <span class="choice deposit"><input type="radio" name="type" id="deposit" value="deposit" checked><label for="deposit">💚 واریز شارژ</label></span>
+                <span class="choice withdraw"><input type="radio" name="type" id="withdraw" value="withdraw"><label for="withdraw">🧡 برداشت / هزینه</label></span>
               </div>
             </div>
             <div class="field full" id="categoryField" hidden>
@@ -66,39 +73,41 @@
             </div>
           </div>
           <p id="formError" class="error" role="alert" hidden></p>
-          <button class="submit" id="saveBtn" type="submit">ثبت تراکنش</button>
+          <button class="submit" id="saveBtn" type="submit">✨ ثبت تراکنش</button>
           <button class="cancel-edit" id="cancelEdit" type="button" hidden>لغو ویرایش</button>
         </form>
       </section>
 
       <section class="section">
         <div class="section-title-row">
-          <h2 class="section-title">داشبورد ماهانه</h2>
+          <h2 class="section-title"><span class="title-icon">📊</span> داشبورد ماهانه</h2>
           <select id="summaryMonth" class="summary-month" aria-label="ماه گزارش"></select>
         </div>
         <div class="stats">
-          <div class="stat"><small>مجموع واریز</small><strong class="green" id="sumDeposit">۰</strong></div>
-          <div class="stat"><small>مجموع برداشت</small><strong class="red" id="sumWithdraw">۰</strong></div>
-          <div class="stat"><small>موجودی ماه</small><strong class="purple" id="balance">۰</strong></div>
-          <div class="stat"><small>موجودی کل صندوق</small><strong id="totalBalance">۰</strong></div>
-          <div class="stat"><small>تراکنش‌های ماه</small><strong id="dashCount">۰</strong></div>
-          <div class="stat"><small>واحدهای پرداخت‌کرده</small><strong id="dashPaid">۰</strong></div>
+          <div class="stat"><span class="stat-icon">💰</span><small>مجموع واریز</small><strong class="green" id="sumDeposit">۰</strong></div>
+          <div class="stat"><span class="stat-icon">💸</span><small>مجموع برداشت</small><strong class="red" id="sumWithdraw">۰</strong></div>
+          <div class="stat"><span class="stat-icon">⚖️</span><small>موجودی ماه</small><strong class="purple" id="balance">۰</strong></div>
+          <div class="stat"><span class="stat-icon">🏦</span><small>موجودی کل صندوق</small><strong id="totalBalance">۰</strong></div>
+          <div class="stat"><span class="stat-icon">🧾</span><small>تراکنش‌های ماه</small><strong id="dashCount">۰</strong></div>
+          <div class="stat"><span class="stat-icon">✅</span><small>واحدهای پرداخت‌کرده</small><strong id="dashPaid">۰</strong></div>
         </div>
         <div class="progress-wrap">
-          <div class="progress-label"><span>درصد پرداخت واحدها</span><strong id="paidPercent">۰٪</strong></div>
+          <div class="progress-label"><span>🎯 درصد پرداخت واحدها</span><strong id="paidPercent">۰٪</strong></div>
           <div class="progress"><div id="paidBar"></div></div>
         </div>
-        <canvas id="chart" height="260" aria-label="نمودار دایره‌ای سه‌بعدی واریز و برداشت ماه انتخابی"></canvas>
-        <p class="legend"><span class="dot green-dot"></span> واریز <span class="dot red-dot"></span> برداشت — ماه انتخابی</p>
-        <h3 class="sub-title">هزینه‌ها به تفکیک دسته</h3>
+        <div class="chart-card">
+          <canvas id="chart" height="260" aria-label="نمودار دایره‌ای سه‌بعدی واریز و برداشت ماه انتخابی"></canvas>
+          <p class="legend"><span class="dot green-dot"></span> واریز <span class="dot red-dot"></span> برداشت — ماه انتخابی</p>
+        </div>
+        <h3 class="sub-title">🏷️ هزینه‌ها به تفکیک دسته</h3>
         <div id="categoryTotals" class="chips"></div>
-        <h3 class="sub-title">وضعیت پرداخت واحدها</h3>
-        <div class="table-wrap"><table class="table"><thead><tr><th>واحد</th><th>وضعیت</th><th>مبلغ پرداختی ماه</th></tr></thead><tbody id="unpaidBody"></tbody></table></div>
+        <h3 class="sub-title">🏠 وضعیت پرداخت واحدها</h3>
+        <div id="unitCards" class="unit-grid"></div>
       </section>
 
       <section class="section">
         <div class="section-title-row">
-          <h2 class="section-title">سابقه و بدهی هر واحد</h2>
+          <h2 class="section-title"><span class="title-icon">🏠</span> سابقه و بدهی هر واحد</h2>
           <select id="historyUnit" class="summary-month" aria-label="انتخاب واحد"></select>
         </div>
         <div id="unitHistory"></div>
@@ -106,30 +115,32 @@
 
       <section class="section">
         <div class="section-title-row">
-          <h2 class="section-title">تراکنش‌ها</h2>
+          <h2 class="section-title"><span class="title-icon">🧾</span> تراکنش‌ها</h2>
           <select id="transactionMonth" class="summary-month" aria-label="ماه تراکنش‌ها"></select>
         </div>
         <div class="toolbar">
-          <input type="text" id="search" placeholder="جستجو در توضیحات، مبلغ، واحد...">
+          <input type="text" id="search" placeholder="🔍 جستجو در توضیحات، مبلغ، واحد...">
           <select id="filterUnit" aria-label="فیلتر واحد"></select>
         </div>
         <div id="entries" class="entries"></div>
       </section>
 
       <section class="section">
-        <h2 class="section-title">پشتیبان‌گیری و خروجی</h2>
+        <h2 class="section-title"><span class="title-icon">💾</span> پشتیبان‌گیری و خروجی</h2>
         <div class="backup">
-          <button id="exportBtn" type="button">خروجی JSON</button>
-          <button id="importBtn" type="button">بازیابی JSON</button>
+          <button id="exportBtn" type="button">⬇️ خروجی JSON</button>
+          <button id="importBtn" type="button">⬆️ بازیابی JSON</button>
           <input type="file" id="importFile" accept="application/json,.json" hidden>
-          <button id="excelBtn" type="button">خروجی Excel</button>
+          <button id="excelBtn" type="button">📗 خروجی Excel</button>
         </div>
         <p class="note">داده‌ها روی همین دستگاه ذخیره می‌شوند؛ به‌صورت دوره‌ای پشتیبان بگیرید.</p>
       </section>
 
     </div>
   </main>
+  <footer class="footer">ساخته‌شده برای ساختمان شاهان 🏠✨</footer>
 </div>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
 <script src="logic.js"></script>
 <script src="app.js"></script>

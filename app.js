@@ -130,7 +130,7 @@ function resetForm() {
   selectedDepositAmount = DEPOSIT_AMOUNT;
   $('amount').value = '';
   renderAmountUI();
-  $('saveBtn').textContent = 'ثبت تراکنش';
+  $('saveBtn').textContent = '✨ ثبت تراکنش';
   $('cancelEdit').hidden = true;
   showError([]);
   updateTypeUI();
@@ -163,7 +163,8 @@ $('entryForm').addEventListener('submit', ev => {
     if (i > -1) entries[i] = entry;
   } else entries.unshift(entry);
 
-  if (save()) { render(); resetForm(); }
+  const wasEdit = !!editId;
+  if (save()) { render(); resetForm(); showToast(wasEdit ? '✅ تغییرات ذخیره شد' : '✅ تراکنش ثبت شد'); }
 });
 $('cancelEdit').addEventListener('click', resetForm);
 
@@ -185,41 +186,75 @@ function refreshMonthSelectors() {
 }
 function parseKey(key) { const [y, m] = key.split('-').map(Number); return { year: y, month: m }; }
 
+/* شمارش متحرک اعداد داشبورد */
+function countUp(el, value, format) {
+  const from = Number(el._shownValue || 0);
+  el._shownValue = value;
+  if (from === value || !window.requestAnimationFrame) {
+    el.textContent = format(value); return;
+  }
+  const start = performance.now(), duration = 550;
+  cancelAnimationFrame(el._countAnim);
+  const step = t => {
+    const p = Math.min(1, (t - start) / duration);
+    const eased = 1 - Math.pow(1 - p, 3);
+    el.textContent = format(Math.round(from + (value - from) * eased));
+    if (p < 1) el._countAnim = requestAnimationFrame(step);
+  };
+  el._countAnim = requestAnimationFrame(step);
+}
+const moneyFmt = v => money(v) + ' تومان';
+
+let toastTimer = null;
+function showToast(message) {
+  const toast = $('toast');
+  toast.textContent = message;
+  toast.hidden = false;
+  requestAnimationFrame(() => toast.classList.add('show'));
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toast.classList.remove('show');
+    setTimeout(() => { toast.hidden = true; }, 320);
+  }, 2600);
+}
+
 function render() {
   refreshMonthSelectors();
   const { year, month } = parseKey(selectedSummaryKey);
   const s = L.summarize(entries, year, month);
-  $('sumDeposit').textContent = money(s.deposit) + ' تومان';
-  $('sumWithdraw').textContent = money(s.withdraw) + ' تومان';
-  $('balance').textContent = money(s.balance) + ' تومان';
-  $('totalBalance').textContent = money(L.totalBalance(entries)) + ' تومان';
-  $('dashCount').textContent = fa(s.count);
-  $('dashPaid').textContent = fa(s.paidUnits.length) + ' از ' + fa(L.UNITS.length);
-  $('paidPercent').textContent = fa(s.paidPercent) + '٪';
+  countUp($('sumDeposit'), s.deposit, moneyFmt);
+  countUp($('sumWithdraw'), s.withdraw, moneyFmt);
+  countUp($('balance'), s.balance, moneyFmt);
+  countUp($('totalBalance'), L.totalBalance(entries), moneyFmt);
+  countUp($('dashCount'), s.count, v => fa(v));
+  countUp($('dashPaid'), s.paidUnits.length, v => fa(v) + ' از ' + fa(L.UNITS.length));
+  countUp($('paidPercent'), s.paidPercent, v => fa(v) + '٪');
   $('paidBar').style.width = s.paidPercent + '%';
 
   const totals = L.categoryTotals(entries, year, month);
   $('categoryTotals').innerHTML = L.CATEGORIES
     .map(c => `<span class="chip">${esc(c)}: <strong>${money(totals[c])}</strong> تومان</span>`).join('');
 
-  $('unpaidBody').innerHTML = L.UNITS.map(u => {
+  $('unitCards').innerHTML = L.UNITS.map(u => {
     const paidAmount = entries
       .filter(e => e.type === 'deposit' && Number(e.unit) === u &&
         Number(e.year) === year && Number(e.month) === month)
       .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
     const paid = paidAmount > 0;
-    return `<tr><td>واحد ${fa(u)}</td>
-      <td><span class="badge ${paid ? 'ok' : 'no'}">${paid ? 'پرداخت شده' : 'پرداخت نشده'}</span></td>
-      <td>${paid ? money(paidAmount) + ' تومان' : '—'}</td></tr>`;
+    return `<div class="unit-card ${paid ? 'paid' : 'unpaid'}">
+      <div class="unit-num">${fa(u)}</div>
+      <div class="unit-name">واحد ${fa(u)}</div>
+      <span class="badge ${paid ? 'ok' : 'no'}">${paid ? '✅ پرداخت شده' : '⏳ پرداخت نشده'}</span>
+      <div class="unit-amount">${paid ? money(paidAmount) + ' تومان' : '—'}</div>
+    </div>`;
   }).join('');
 
   drawChart();
   renderUnitHistory();
   renderEntries();
-  updateBackupReminder();
 }
 
-function drawChart() {
+function drawChart(animate = true) {
   const canvas = $('chart');
   const { year, month } = parseKey(selectedSummaryKey);
   const summary = L.summarize(entries, year, month);
@@ -243,18 +278,20 @@ function drawChart() {
   const rx = Math.max(72, Math.min(175, width * 0.31));
   const ry = rx * 0.58;
   const depth = 24;
+  const drawFrame = progress => {
+  const frameDepth = Math.round(depth * progress);
 
   // سایه نرم زیر نمودار
   ctx.save();
   ctx.beginPath();
-  ctx.ellipse(cx, cy + ry + depth + 14, rx * 0.92, 15, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, cy + ry + frameDepth + 14, rx * 0.92, 15, 0, 0, Math.PI * 2);
   ctx.fillStyle = dark ? 'rgba(0,0,0,.38)' : 'rgba(15,23,42,.16)';
   ctx.filter = 'blur(7px)';
   ctx.fill();
   ctx.restore();
 
   if (!total) {
-    for (let y = depth; y >= 0; y--) {
+    for (let y = frameDepth; y >= 0; y--) {
       ctx.beginPath();
       ctx.ellipse(cx, cy + y, rx, ry, 0, 0, Math.PI * 2);
       ctx.fillStyle = y ? (dark ? '#334155' : '#cbd5e1') : (dark ? '#475569' : '#e2e8f0');
@@ -270,7 +307,7 @@ function drawChart() {
 
   let angle = -Math.PI / 2;
   const geometry = slices.map(slice => {
-    const sweep = slice.value / total * Math.PI * 2;
+    const sweep = slice.value / total * Math.PI * 2 * progress;
     const item = { ...slice, start: angle, end: angle + sweep, sweep };
     angle += sweep;
     return item;
@@ -284,7 +321,7 @@ function drawChart() {
   };
 
   // بدنه سه‌بعدی: لایه‌های تیره‌تر زیر سطح اصلی
-  for (let y = depth; y >= 1; y--) {
+  for (let y = frameDepth; y >= 1; y--) {
     geometry.forEach(slice => {
       slicePath(slice, cy + y);
       ctx.fillStyle = slice.side;
@@ -321,6 +358,7 @@ function drawChart() {
   ctx.restore();
 
   // برچسب درصد و مبلغ هر بخش
+  ctx.globalAlpha = progress;
   ctx.font = '800 12px Tahoma';
   ctx.textBaseline = 'middle';
   geometry.forEach(slice => {
@@ -348,6 +386,18 @@ function drawChart() {
     ctx.fillText(`${money(slice.value)} تومان`, labelX, labelY + 9);
     ctx.font = '800 12px Tahoma';
   });
+  ctx.globalAlpha = 1;
+  };
+  cancelAnimationFrame(drawChart._anim);
+  if (animate && total && window.requestAnimationFrame) {
+    const start = performance.now(), duration = 750;
+    const step = t => {
+      const p = Math.min(1, (t - start) / duration);
+      drawFrame(1 - Math.pow(1 - p, 3));
+      if (p < 1) drawChart._anim = requestAnimationFrame(step);
+    };
+    drawChart._anim = requestAnimationFrame(step);
+  } else drawFrame(1);
 }
 
 function renderUnitHistory() {
@@ -409,7 +459,7 @@ $('entries').addEventListener('click', ev => {
   if (delBtn) {
     if (confirm('این تراکنش حذف شود؟')) {
       entries = entries.filter(x => String(x.id) !== delBtn.dataset.del);
-      save(); render();
+      save(); render(); showToast('🗑️ تراکنش حذف شد');
     }
     return;
   }
@@ -425,7 +475,7 @@ $('entries').addEventListener('click', ev => {
     if (e.category) $('category').value = e.category;
     $('year').value = e.year; $('month').value = e.month; refreshDays(Number(e.day));
     $('desc').value = e.desc || '';
-    $('saveBtn').textContent = 'ذخیره تغییرات';
+    $('saveBtn').textContent = '💾 ذخیره تغییرات';
     $('cancelEdit').hidden = false;
     window.scrollTo({ top: 0, behavior: 'smooth' });
     return;
@@ -438,7 +488,7 @@ $('filterUnit').addEventListener('change', renderEntries);
 $('summaryMonth').addEventListener('change', () => { selectedSummaryKey = $('summaryMonth').value; render(); });
 $('transactionMonth').addEventListener('change', () => { selectedTransactionKey = $('transactionMonth').value; renderEntries(); });
 $('historyUnit').addEventListener('change', renderUnitHistory);
-window.addEventListener('resize', drawChart);
+window.addEventListener('resize', () => drawChart(false));
 
 /* ---------- پشتیبان‌گیری و خروجی ---------- */
 function downloadBlob(blob, name) {
@@ -453,15 +503,8 @@ function exportJSON() {
   downloadBlob(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' }),
     'shahan-charge-backup.json');
   localStorage.setItem(EXPORT_KEY, new Date().toISOString());
-  updateBackupReminder();
-}
-function updateBackupReminder() {
-  $('backupReminder').hidden =
-    !L.needsBackupReminder(localStorage.getItem(EXPORT_KEY), Date.now(), entries.length);
 }
 $('exportBtn').addEventListener('click', exportJSON);
-$('reminderExport').addEventListener('click', exportJSON);
-$('reminderDismiss').addEventListener('click', () => { $('backupReminder').hidden = true; });
 
 $('importBtn').addEventListener('click', () => $('importFile').click());
 $('importFile').addEventListener('change', () => {
@@ -508,7 +551,7 @@ function applyTheme(dark) {
   localStorage.setItem(THEME_KEY, dark ? 'dark' : 'light');
 }
 $('themeToggle').addEventListener('click', () =>
-  { applyTheme(!document.body.classList.contains('dark')); drawChart(); });
+  { applyTheme(!document.body.classList.contains('dark')); drawChart(false); });
 
 initForm();
 updateTypeUI();

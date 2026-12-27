@@ -72,7 +72,7 @@ fi
   -I "$ANDROID_JAR" \
   --manifest app/src/main/AndroidManifest.xml \
   -A "$BUILD/assets" \
-  --version-code 3 --version-name 1.2 \
+  --version-code 4 --version-name 1.3 \
   "$BUILD/res.zip"
 
 # Compile Java and dex it

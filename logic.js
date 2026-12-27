@@ -91,13 +91,6 @@
     }
     return totals;
   }
-  function needsBackupReminder(lastExportISO, nowMs, entryCount) {
-    if (!entryCount) return false;
-    if (!lastExportISO) return true;
-    const t = Date.parse(lastExportISO);
-    if (Number.isNaN(t)) return true;
-    return (nowMs - t) > 30 * 24 * 60 * 60 * 1000;
-  }
   return { MONTHS, UNITS, CATEGORIES, MAX_AMOUNT, daysInMonth, isValidJalaliDate, monthKey,
-    validateEntry, findDuplicate, summarize, totalBalance, lastMonths, unitHistory, categoryTotals, needsBackupReminder };
+    validateEntry, findDuplicate, summarize, totalBalance, lastMonths, unitHistory, categoryTotals };
 });
